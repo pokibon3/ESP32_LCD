@@ -1,0 +1,10 @@
+# KiCad backups / local history / lock files
+*-backups/
+.history/
+~*.lck
+*.lck
+fp-info-cache
+*.kicad_prl
+# OS / tools
+.DS_Store
+.claude/
