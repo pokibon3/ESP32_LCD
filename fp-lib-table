@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "ESP32_LCD")(type "KiCad")(uri "${KIPRJMOD}/ESP32_LCD.pretty")(options "")(descr "Project footprints"))
+)
