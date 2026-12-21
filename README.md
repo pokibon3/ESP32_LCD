@@ -20,7 +20,7 @@ ESP32_LCD/
 │   ├── ESP32_LCD.pretty/           プロジェクト専用フットプリント
 │   ├── fp-lib-table                （${KIPRJMOD} 相対なので移動しても可）
 │   ├── gerber/                     ガーバー・ドリル（JLCPCB 用）
-│   ├── ESP32_LCD_gerber_JLCPCB.zip gerber/ を zip にしたもの（そのまま入稿）
+│   │   └── ESP32_LCD_gerber_JLCPCB.zip  上記を zip にしたもの（そのまま入稿）
 │   ├── ESP32_LCD_BOM_JLCPCB.csv    部品表（JLCPCB 書式）
 │   └── ESP32_LCD_CPL_JLCPCB.csv    実装位置（JLCPCB 書式）
 └── firmware/
@@ -113,7 +113,7 @@ ESP32_LCD/
 
 ## 製造（JLCPCB）
 
-1. **基板**：`KiCAD/ESP32_LCD_gerber_JLCPCB.zip` をアップロード（2 層 / 50 × 86 mm と認識される）。
+1. **基板**：`KiCAD/gerber/ESP32_LCD_gerber_JLCPCB.zip` をアップロード（2 層 / 50 × 86 mm と認識される）。
 2. **部品実装（PCBA）を頼む場合**：`ESP32_LCD_BOM_JLCPCB.csv` と `ESP32_LCD_CPL_JLCPCB.csv` を使う。
    - BOM の **LCSC Part # 列は空欄**。注文画面で部品を選ぶ。
    - 向きのある部品（D1、D2、U3、U1、J1）は、注文画面のプレビューで回転を確認する。
@@ -124,12 +124,17 @@ ESP32_LCD/
 
 ```sh
 kicad-cli pcb export gerbers --check-zones --subtract-soldermask \
-  -l F.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts \
+  -l F.Cu,B.Cu,F.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts \
   -o gerber/ ESP32_LCD.kicad_pcb
 kicad-cli pcb export drill --format excellon --excellon-units mm \
-  --excellon-separate-th --generate-map --map-format gerberx2 \
+  --excellon-separate-th \
   -o gerber/ ESP32_LCD.kicad_pcb
+rm -f gerber/*.gbrjob
+(cd gerber && rm -f ESP32_LCD_gerber_JLCPCB.zip && zip -q ESP32_LCD_gerber_JLCPCB.zip ESP32_LCD-*)
 ```
+
+入稿に必要なのは 10 ファイル（銅箔・レジスト・シルク 各表裏、外形、表面ペースト、PTH / NPTH ドリル）。
+裏面に SMD 部品がないので B.Paste は出さない。ドリルマップとジョブファイルは JLCPCB では使わない。
 
 ### 部品表（概要）
 
