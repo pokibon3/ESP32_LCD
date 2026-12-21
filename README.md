@@ -1,0 +1,207 @@
+# ESP32-S3-LCD2.8
+
+2.8インチ SPI 液晶モジュール **MSP2807**（ILI9341 / 抵抗膜タッチ XPT2046 / microSD スロット付き）の裏に重ねて使う、ESP32-S3 ベースボード。
+
+- 基板 Rev: **V0.1**（2026.12） / リポジトリタグ: `v0.4.0`
+- 設計ツール: KiCad 10
+- ファームウェア: PlatformIO（Arduino）+ LovyanGFX
+
+---
+
+## フォルダ構成
+
+```
+ESP32_LCD/
+├── README.md
+├── KiCAD/                          KiCad プロジェクト一式
+│   ├── ESP32_LCD.kicad_pro
+│   ├── ESP32_LCD.kicad_sch         回路図
+│   ├── ESP32_LCD.kicad_pcb         基板
+│   ├── ESP32_LCD.pretty/           プロジェクト専用フットプリント
+│   ├── fp-lib-table                （${KIPRJMOD} 相対なので移動しても可）
+│   ├── gerber/                     ガーバー・ドリル（JLCPCB 用）
+│   ├── ESP32_LCD_gerber_JLCPCB.zip gerber/ を zip にしたもの（そのまま入稿）
+│   ├── ESP32_LCD_BOM_JLCPCB.csv    部品表（JLCPCB 書式）
+│   └── ESP32_LCD_CPL_JLCPCB.csv    実装位置（JLCPCB 書式）
+└── firmware/
+    └── lcd_test/                   動作確認用ファームウェア（PlatformIO）
+```
+
+---
+
+## 基板仕様
+
+| 項目 | 内容 |
+|---|---|
+| 外形 | 50 × 86 mm、2 層、四隅 R2、アンテナ部切り欠き（6 × 20 mm、角 R1） |
+| 取付穴 | M3 × 4（MSP2807 の穴位置に合わせる） |
+| MCU | ESP32-S3-WROOM-1-**N16R8**（Flash 16 MB / Octal PSRAM 8 MB） |
+| 電源 | USB Type-C（5 V）→ PTC ヒューズ 750 mA → ショットキー B5819W → +5V → LDO XC6220（3.3 V / 1 A） |
+| USB | ESP32-S3 内蔵 USB（CDC / JTAG）、書き込みもこれで行う |
+| 部品面 | 全部品 表面（LCD 側）。B 面はシルクのみ |
+| スイッチ | RESET（EN）/ BOOT（IO0）：秋月 THAU13-AB-R（横押し） |
+| 拡張 | Grove × 3（UART / I2C / ANALOG）、未使用 GPIO 手配線用パッド × 8 |
+| LED | 電源 LED（緑） |
+
+アンテナ部（x ≥ 144 mm、y 90〜138 mm の範囲）は表裏とも銅箔・配線・ビアなし。
+
+---
+
+## ピン割り当て
+
+### LCD（J2：1×14 ピンソケット → MSP2807）
+
+| J2 | MSP2807 | ESP32-S3 | 備考 |
+|---|---|---|---|
+| 1 | VCC | +5V | |
+| 2 | GND | GND | |
+| 3 | CS | IO10 | SPI2 (FSPI) |
+| 4 | RESET | IO38 | |
+| 5 | DC | IO39 | |
+| 6 | SDI (MOSI) | IO11 | |
+| 7 | SCK | IO12 | |
+| 8 | LED | IO13 | バックライト（PWM） |
+| 9 | SDO (MISO) | – | 未接続（LCD 読み出しなし） |
+| 10 | T_CLK | IO14 | タッチ SPI3 |
+| 11 | T_CS | IO21 | |
+| 12 | T_DIN | IO47 | |
+| 13 | T_DO | IO48 | |
+| 14 | T_IRQ | IO1 | |
+
+### microSD（J3：1×4 ピンソケット → MSP2807 SD 端子）
+
+| 信号 | ESP32-S3 |
+|---|---|
+| SD_CS (D3) | IO7 |
+| SD_MOSI (CMD) | IO6 |
+| SD_MISO (D0) | IO5 |
+| SD_SCK (CLK) | IO4 |
+
+### Grove
+
+信号は 3.3 V レベル。VCC 端子は +5V。
+
+| コネクタ | 1 番ピン | 2 番ピン | 備考 |
+|---|---|---|---|
+| J5 UART | RX ← IO16 | TX → IO15 | |
+| J4 I2C | SCL IO18 | SDA IO17 | 4.7 kΩ プルアップ（3.3 V）付き |
+| J6 ANALOG | A0 IO3 | A1 IO8 | ADC1 |
+
+### その他
+
+| 機能 | ESP32-S3 |
+|---|---|
+| RESET（SW1） | EN |
+| BOOT（SW2） | IO0 |
+| USB D− / D+ | IO19 / IO20 |
+
+### 未使用 GPIO 手配線用パッド（φ1.5 mm / 穴 0.7 mm）
+
+| パッド | TP1 | TP2 | TP3 | TP4 | TP5 | TP6 | TP7 | TP8 |
+|---|---|---|---|---|---|---|---|---|
+| GPIO | IO43 | IO44 | IO40 | IO41 | IO42 | IO46 | IO2 | IO9 |
+
+- IO43 / IO44 は UART0（U0TXD / U0RXD）、IO40〜42 は JTAG（MTDO / MTDI / MTMS）とも兼用。
+- IO46 はストラッピングピン。リセット時に High にしないこと。
+
+### 使えないピン
+
+- **IO35 / IO36 / IO37**：N16R8 では Octal PSRAM が使用（外に出していない）。
+- **IO45**：ストラッピングピン（VDD_SPI 電圧選択）。リセット時に High にしないことが条件なので、この基板では未接続。
+
+---
+
+## 製造（JLCPCB）
+
+1. **基板**：`KiCAD/ESP32_LCD_gerber_JLCPCB.zip` をアップロード（2 層 / 50 × 86 mm と認識される）。
+2. **部品実装（PCBA）を頼む場合**：`ESP32_LCD_BOM_JLCPCB.csv` と `ESP32_LCD_CPL_JLCPCB.csv` を使う。
+   - BOM の **LCSC Part # 列は空欄**。注文画面で部品を選ぶ。
+   - 向きのある部品（D1、D2、U3、U1、J1）は、注文画面のプレビューで回転を確認する。
+   - SW1 / SW2（THAU13-AB-R）は LCSC で扱いがない見込み。手はんだか「実装しない」にする。
+   - J2〜J6（ピンソケット / Grove）は THT。JLCPCB で実装すると別料金。
+
+ガーバーの再出力（KiCAD フォルダで）:
+
+```sh
+kicad-cli pcb export gerbers --check-zones --subtract-soldermask \
+  -l F.Cu,B.Cu,F.Paste,B.Paste,F.SilkS,B.SilkS,F.Mask,B.Mask,Edge.Cuts \
+  -o gerber/ ESP32_LCD.kicad_pcb
+kicad-cli pcb export drill --format excellon --excellon-units mm \
+  --excellon-separate-th --generate-map --map-format gerberx2 \
+  -o gerber/ ESP32_LCD.kicad_pcb
+```
+
+### 部品表（概要）
+
+| 部品番号 | 値 | パッケージ |
+|---|---|---|
+| U1 | ESP32-S3-WROOM-1-N16R8 | モジュール |
+| U3 | XC6220B331MR-G（3.3 V LDO） | SOT-23-5 |
+| J1 | USB Type-C（HRO TYPE-C-31-M-12） | SMD |
+| F1 | PTC 750 mA | 1206 |
+| D1 | B5819W | SOD-123 |
+| D2 | LED 緑（電源） | 0603 |
+| C1, C4 | 10 µF | 0805 |
+| C2 | 22 µF | 0805 |
+| C3, C5 | 0.1 µF | 0603 |
+| C6 | 1 µF（EN 遅延） | 0603 |
+| R1, R2 | 5.1 kΩ（USB CC） | 0603 |
+| R3 | 1 kΩ（LED） | 0603 |
+| R4, R8, R10, R13 | 10 kΩ（EN / SD プルアップ） | 0603 |
+| R11, R12 | 4.7 kΩ（I2C プルアップ） | 0603 |
+| SW1, SW2 | THAU13-AB-R（秋月 114889） | 横押し |
+| J2 | ピンソケット 1×14 2.54 mm | THT |
+| J3 | ピンソケット 1×4 2.54 mm | THT |
+| J4〜J6 | Grove 4P 90°（Seeed 純正） | THT |
+
+---
+
+## ファームウェア（firmware/lcd_test）
+
+液晶とタッチパネルの動作確認、Grove（UART / I2C / ANALOG）の初期化確認を行うテストプログラム。
+
+### 書き込み
+
+```sh
+cd firmware/lcd_test
+pio run -t upload        # USB Type-C で接続して書き込み
+pio device monitor       # シリアルモニタ（115200 bps）
+```
+
+書き込めないときは、BOOT を押したまま RESET を押して離し、ダウンロードモードにしてから書き込む。
+
+### 画面（横向き 320 × 240、上部タブで切り替え）
+
+| タブ | 内容 |
+|---|---|
+| Touch | 指でなぞると線を描画、座標表示。Clear で消去 |
+| Color | カラーバー、RGB グラデーション。FPS ボタンで PSRAM スプライトを使った 3 秒間の描画速度テスト |
+| IO | UART / I2C / ADC / PSRAM / Flash / BOOT の状態とバックライト調整。I2C 行をタップで再スキャン |
+| Cal | タッチのキャリブレーションをやり直す |
+
+- タッチのキャリブレーションは初回起動時に自動で始まり、NVS に保存される。
+- やり直すときは、起動画面（約 1.5 秒）の間に BOOT を押し続ける（RESET を離してから押す）。
+
+### Grove の確認内容
+
+- **UART**：115200 bps。起動時に 1 行送信し、受信した文字はそのまま送り返す（受信数を表示）。
+- **I2C**：100 kHz。接続デバイスをスキャンしてアドレスを表示。
+- **ANALOG**：A0 / A1 の電圧を mV で表示（0.2 秒ごと）。
+
+### 液晶の設定を変えるとき
+
+`include/LGFX_ESP32S3_LCD28.hpp` に液晶・タッチの設定をまとめてある。
+
+- 画面の向きや色がおかしい：`offset_rotation`、`rgb_order`、`invert` を調整。
+- SPI クロックは 40 MHz（`freq_write`）。80 MHz でも動く可能性がある。
+
+---
+
+## 変更履歴
+
+| タグ | 内容 |
+|---|---|
+| v0.4.0 | 外形フィレット、アンテナ禁止エリア整理、シルク整理、テスト用ファームウェア、JLCPCB 用データ |
+| v0.3.0 | 全部品を LCD 側に配置、USB / Grove / SW を SD スロット側の辺に |
+| v0.2.0 | U1 を J2 の近くへ、バス分割 |
+| v0.1.0 | 初版 |
