@@ -183,10 +183,11 @@ rm -f gerber/*.gbrjob
 
 ```ini
 ;default_envs = esp32s3_lcd28    ; 2.8inch 320x240 ILI9341 (MSP2807)
-default_envs = esp32s3_lcd35    ; 3.5inch 480x320 ILI9488
+;default_envs = esp32s3_lcd35    ; 3.5inch 480x320 ILI9488
+default_envs = esp32s3_lcd40    ; 4.0inch 480x320 ST7796
 ```
 
-- 3.5 インチは、J2 とピンの並びが同じ ILI9488 + XPT2046 のモジュール用。挿す前に VCC / GND の位置を確認する。
+- 3.5 インチ（ILI9488）と 4.0 インチ（ST7796）は、J2 とピンの並びが同じで、タッチが XPT2046 のモジュール用。挿す前に VCC / GND の位置を確認する。
 - タッチの補正値は LCD ごとに別々に保存される。
 
 ### 書き込み
@@ -222,7 +223,7 @@ pio device monitor       # シリアルモニタ（115200 bps）
 `include/LGFX_ESP32S3_LCD28.hpp` に液晶・タッチの設定をまとめてある。
 
 - 画面の向きや色がおかしい：`offset_rotation`、`rgb_order`、`invert` を調整。
-- SPI クロック（`freq_write`）は ILI9341 が 40 MHz、ILI9488 が 20 MHz。上げても動く可能性がある。
+- SPI クロック（`freq_write`）は ILI9341 と ST7796 が 40 MHz、ILI9488 が 20 MHz。上げても動く可能性がある。
 
 ---
 

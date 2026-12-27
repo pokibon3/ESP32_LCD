@@ -1,6 +1,7 @@
 #pragma once
 // LovyanGFX setting for ESP32-S3-LCD2.8 board (MSP2807: ILI9341 + XPT2046)
 //   With -DLCD35_ILI9488: 3.5inch 480x320 module (ILI9488 + XPT2046), same pins
+//   With -DLCD40_ST7796 : 4.0inch 480x320 module (ST7796 + XPT2046), same pins
 //   LCD  : SPI2 (IO MUX)  SCK=IO12 MOSI=IO11 CS=IO10 DC=IO39 RST=IO38 BL=IO13
 //          LCD SDO(MISO) is not connected -> readable=false
 //   Touch: SPI3           CLK=IO14 DIN=IO47 DO=IO48 CS=IO21 IRQ=IO1
@@ -10,6 +11,8 @@
 class LGFX : public lgfx::LGFX_Device {
 #ifdef LCD35_ILI9488
   lgfx::Panel_ILI9488 _panel;
+#elif defined(LCD40_ST7796)
+  lgfx::Panel_ST7796 _panel;
 #else
   lgfx::Panel_ILI9341 _panel;
 #endif
@@ -44,7 +47,7 @@ class LGFX : public lgfx::LGFX_Device {
       cfg.pin_cs = 10;
       cfg.pin_rst = 38;
       cfg.pin_busy = -1;
-#ifdef LCD35_ILI9488
+#if defined(LCD35_ILI9488) || defined(LCD40_ST7796)
       cfg.panel_width = 320;
       cfg.panel_height = 480;
 #else

@@ -41,6 +41,10 @@ struct {
 constexpr int W = 480, H = 320;
 static const char* const PANEL_NAME = "ILI9488 480x320";
 static const char* const CAL_KEY = "cal35";  // calibration is kept per panel
+#elif defined(LCD40_ST7796)
+constexpr int W = 480, H = 320;
+static const char* const PANEL_NAME = "ST7796 480x320";
+static const char* const CAL_KEY = "cal40";
 #else
 constexpr int W = 320, H = 240;
 static const char* const PANEL_NAME = "ILI9341 320x240";
