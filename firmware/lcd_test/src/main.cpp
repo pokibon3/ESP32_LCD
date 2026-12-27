@@ -37,7 +37,16 @@ struct {
 } io;
 
 // ---------------------------------------------------------------- GUI
-constexpr int W = 320, H = 240, TAB_H = 32, TOP = TAB_H + 4;
+#ifdef LCD35_ILI9488
+constexpr int W = 480, H = 320;
+static const char* const PANEL_NAME = "ILI9488 480x320";
+static const char* const CAL_KEY = "cal35";  // calibration is kept per panel
+#else
+constexpr int W = 320, H = 240;
+static const char* const PANEL_NAME = "ILI9341 320x240";
+static const char* const CAL_KEY = "cal";
+#endif
+constexpr int TAB_H = 32, TOP = TAB_H + 4, TAB_W = W / 4;
 enum Tab { TAB_TOUCH, TAB_COLOR, TAB_IO, TAB_CAL, TAB_N };
 static Tab cur = TAB_TOUCH;
 static uint8_t backlight = 200;
@@ -58,15 +67,15 @@ struct Button {
 };
 
 static const Button tabs[TAB_N] = {
-    {2, 2, 76, TAB_H - 4, "Touch", TFT_BLUE},
-    {82, 2, 76, TAB_H - 4, "Color", TFT_DARKGREEN},
-    {162, 2, 76, TAB_H - 4, "IO", TFT_MAROON},
-    {242, 2, 76, TAB_H - 4, "Cal", TFT_PURPLE},
+    {2, 2, TAB_W - 4, TAB_H - 4, "Touch", TFT_BLUE},
+    {TAB_W + 2, 2, TAB_W - 4, TAB_H - 4, "Color", TFT_DARKGREEN},
+    {TAB_W * 2 + 2, 2, TAB_W - 4, TAB_H - 4, "IO", TFT_MAROON},
+    {TAB_W * 3 + 2, 2, TAB_W - 4, TAB_H - 4, "Cal", TFT_PURPLE},
 };
-static const Button btnClear = {256, 204, 60, 32, "Clear", TFT_RED};
-static const Button btnFps = {236, 196, 80, 40, "FPS", TFT_ORANGE};
-static const Button btnBlDn = {176, 200, 64, 36, "BL -", TFT_NAVY};
-static const Button btnBlUp = {250, 200, 64, 36, "BL +", TFT_NAVY};
+static const Button btnClear = {W - 64, H - 36, 60, 32, "Clear", TFT_RED};
+static const Button btnFps = {W - 84, H - 44, 80, 40, "FPS", TFT_ORANGE};
+static const Button btnBlDn = {W - 144, H - 40, 64, 36, "BL -", TFT_NAVY};
+static const Button btnBlUp = {W - 70, H - 40, 64, 36, "BL +", TFT_NAVY};
 
 static void drawTabs() {
   lcd.fillRect(0, 0, W, TAB_H, TFT_BLACK);
@@ -78,7 +87,7 @@ static void clearContent() { lcd.fillRect(0, TAB_H, W, H - TAB_H, TFT_BLACK); }
 static bool loadCal() {
   uint16_t cal[8];
   prefs.begin("lcdtest", true);
-  size_t n = prefs.getBytes("cal", cal, sizeof(cal));
+  size_t n = prefs.getBytes(CAL_KEY, cal, sizeof(cal));
   prefs.end();
   if (n != sizeof(cal)) return false;
   lcd.setTouchCalibrate(cal);
@@ -95,7 +104,7 @@ static void runCal() {
   lcd.calibrateTouch(cal, TFT_WHITE, TFT_BLACK, 24);
   lcd.setTouchCalibrate(cal);
   prefs.begin("lcdtest", false);
-  prefs.putBytes("cal", cal, sizeof(cal));
+  prefs.putBytes(CAL_KEY, cal, sizeof(cal));
   prefs.end();
   Serial.print("[touch] calibration:");
   for (auto v : cal) Serial.printf(" %u", v);
@@ -145,7 +154,7 @@ static void drawColorTab() {
   lcd.setFont(&fonts::Font2);
   lcd.setTextDatum(textdatum_t::top_left);
   lcd.setTextColor(TFT_WHITE);
-  lcd.drawString("Bars / RGB gradient", 4, 206);
+  lcd.drawString("Bars / RGB gradient", 4, H - 34);
   btnFps.draw(true);
 }
 static void fpsTest() {
@@ -172,7 +181,7 @@ static void fpsTest() {
   }
   float fps = frames * 1000.0f / (millis() - t0);
   spr.deleteSprite();
-  Serial.printf("[fps] %.1f fps (320x204 full frame)\n", fps);
+  Serial.printf("[fps] %.1f fps (%dx%d sprite)\n", fps, sw, sh);
   drawColorTab();
   lcd.setFont(&fonts::Font4);
   lcd.setTextDatum(textdatum_t::middle_center);
@@ -224,7 +233,7 @@ static void drawIoTab() {
   lcd.setFont(&fonts::Font2);
   lcd.setTextColor(TFT_DARKGREY);
   lcd.setTextDatum(textdatum_t::top_left);
-  lcd.drawString("I2C rescan: tap list", 4, 212);
+  lcd.drawString("I2C rescan: tap list", 4, H - 28);
   btnBlDn.draw(true);
   btnBlUp.draw(true);
 }
@@ -283,7 +292,8 @@ void setup() {
   // LCD MISO is unused (-1), but Arduino's SPI driver then claims the default FSPI
   // MISO pin, IO13 = backlight, as an input. Re-attach the PWM after init.
   lcd.light()->init(backlight);
-  lcd.setRotation(1);  // landscape 320x240
+  lcd.setRotation(1);  // landscape
+  Serial.printf("[lcd] %s, drawing area %dx%d\n", PANEL_NAME, (int)lcd.width(), (int)lcd.height());
   lcd.setBrightness(backlight);
 
   // splash

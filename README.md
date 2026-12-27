@@ -177,6 +177,18 @@ rm -f gerber/*.gbrjob
 
 液晶とタッチパネルの動作確認、Grove（UART / I2C / ANALOG）の初期化確認を行うテストプログラム。
 
+### LCD の切り替え
+
+`firmware/lcd_test/platformio.ini` の先頭で、使う LCD の行だけを有効にする（使わない行は先頭に `;`）。
+
+```ini
+;default_envs = esp32s3_lcd28    ; 2.8inch 320x240 ILI9341 (MSP2807)
+default_envs = esp32s3_lcd35    ; 3.5inch 480x320 ILI9488
+```
+
+- 3.5 インチは、J2 とピンの並びが同じ ILI9488 + XPT2046 のモジュール用。挿す前に VCC / GND の位置を確認する。
+- タッチの補正値は LCD ごとに別々に保存される。
+
 ### 書き込み
 
 ```sh
@@ -185,9 +197,9 @@ pio run -t upload        # USB Type-C で接続して書き込み
 pio device monitor       # シリアルモニタ（115200 bps）
 ```
 
-書き込めないときは、BOOT を押したまま RESET を押して離し、ダウンロードモードにしてから書き込む。
+書き込めないとき、または USB ポートが PC に表示されないときは、BOOT を押したまま RESET を押して離し、ダウンロードモードにしてから書き込む。書き込み後に起動しなければ RESET を押す。
 
-### 画面（横向き 320 × 240、上部タブで切り替え）
+### 画面（横向き 320 × 240 / 480 × 320、上部タブで切り替え）
 
 | タブ | 内容 |
 |---|---|
@@ -210,7 +222,7 @@ pio device monitor       # シリアルモニタ（115200 bps）
 `include/LGFX_ESP32S3_LCD28.hpp` に液晶・タッチの設定をまとめてある。
 
 - 画面の向きや色がおかしい：`offset_rotation`、`rgb_order`、`invert` を調整。
-- SPI クロックは 40 MHz（`freq_write`）。80 MHz でも動く可能性がある。
+- SPI クロック（`freq_write`）は ILI9341 が 40 MHz、ILI9488 が 20 MHz。上げても動く可能性がある。
 
 ---
 

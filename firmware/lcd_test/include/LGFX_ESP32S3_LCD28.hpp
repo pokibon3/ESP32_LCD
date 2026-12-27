@@ -1,5 +1,6 @@
 #pragma once
 // LovyanGFX setting for ESP32-S3-LCD2.8 board (MSP2807: ILI9341 + XPT2046)
+//   With -DLCD35_ILI9488: 3.5inch 480x320 module (ILI9488 + XPT2046), same pins
 //   LCD  : SPI2 (IO MUX)  SCK=IO12 MOSI=IO11 CS=IO10 DC=IO39 RST=IO38 BL=IO13
 //          LCD SDO(MISO) is not connected -> readable=false
 //   Touch: SPI3           CLK=IO14 DIN=IO47 DO=IO48 CS=IO21 IRQ=IO1
@@ -7,7 +8,11 @@
 #include <LovyanGFX.hpp>
 
 class LGFX : public lgfx::LGFX_Device {
+#ifdef LCD35_ILI9488
+  lgfx::Panel_ILI9488 _panel;
+#else
   lgfx::Panel_ILI9341 _panel;
+#endif
   lgfx::Bus_SPI _bus;
   lgfx::Light_PWM _light;
   lgfx::Touch_XPT2046 _touch;
@@ -18,7 +23,11 @@ class LGFX : public lgfx::LGFX_Device {
       auto cfg = _bus.config();
       cfg.spi_host = SPI2_HOST;
       cfg.spi_mode = 0;
+#ifdef LCD35_ILI9488
+      cfg.freq_write = 20000000;  // ILI9488 datasheet limit; 40MHz often works
+#else
       cfg.freq_write = 40000000;  // IO MUX pins: up to 80MHz may work
+#endif
       cfg.freq_read = 16000000;
       cfg.spi_3wire = false;
       cfg.use_lock = true;
@@ -35,8 +44,13 @@ class LGFX : public lgfx::LGFX_Device {
       cfg.pin_cs = 10;
       cfg.pin_rst = 38;
       cfg.pin_busy = -1;
+#ifdef LCD35_ILI9488
+      cfg.panel_width = 320;
+      cfg.panel_height = 480;
+#else
       cfg.panel_width = 240;
       cfg.panel_height = 320;
+#endif
       cfg.offset_x = 0;
       cfg.offset_y = 0;
       cfg.offset_rotation = 0;
