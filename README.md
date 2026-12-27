@@ -177,17 +177,19 @@ rm -f gerber/*.gbrjob
 
 液晶とタッチパネルの動作確認、Grove（UART / I2C / ANALOG）の初期化確認を行うテストプログラム。
 
-### LCD の切り替え
+### LCD の自動識別
 
-`firmware/lcd_test/platformio.ini` の先頭で、使う LCD の行だけを有効にする（使わない行は先頭に `;`）。
+起動時に LCD の ID を読み、ドライバ・画面配置・向き・タッチ補正値を自動で切り替える（`include/lcd_detect.hpp`）。
 
-```ini
-;default_envs = esp32s3_lcd28    ; 2.8inch 320x240 ILI9341 (MSP2807)
-;default_envs = esp32s3_lcd35    ; 3.5inch 480x320 ILI9488
-default_envs = esp32s3_lcd40    ; 4.0inch 480x320 ST7796
-```
+| LCD | ドライバ | 判別 |
+|---|---|---|
+| 2.8 インチ 320 × 240 | ILI9341 | 応答なし |
+| 3.5 インチ 480 × 320 | ILI9488 | コマンド 04h → `54 80 66` |
+| 4.0 インチ 480 × 320 | ST7796 | コマンド D3h → `00 77 96` |
 
-- 3.5 インチ（ILI9488）と 4.0 インチ（ST7796）は、J2 とピンの並びが同じで、タッチが XPT2046 のモジュール用。挿す前に VCC / GND の位置を確認する。
+- どれも J2 とピンの並びが同じで、タッチが XPT2046 のモジュール用。USB を抜いて差し替え、挿す前に VCC / GND の位置を確認する。
+- LCD の SDO は未接続なので、SDI を双方向に切り替えて ID を読んでいる。ILI9341 はこの方法では応答しないため、応答がなければ 2.8 インチとみなす。
+- 自動識別を使わず固定するときは、`firmware/lcd_test/platformio.ini` の先頭で `default_envs` を `esp32s3_lcd28` / `esp32s3_lcd35` / `esp32s3_lcd40` のどれかにする（既定は `esp32s3_auto`）。
 - タッチの補正値は LCD ごとに別々に保存される。
 
 ### 書き込み

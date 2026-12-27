@@ -37,20 +37,20 @@ struct {
 } io;
 
 // ---------------------------------------------------------------- GUI
-#ifdef LCD35_ILI9488
-constexpr int W = 480, H = 320;
-static const char* const PANEL_NAME = "ILI9488 480x320";
-static const char* const CAL_KEY = "cal35";  // calibration is kept per panel
-#elif defined(LCD40_ST7796)
-constexpr int W = 480, H = 320;
-static const char* const PANEL_NAME = "ST7796 480x320";
-static const char* const CAL_KEY = "cal40";
-#else
-constexpr int W = 320, H = 240;
-static const char* const PANEL_NAME = "ILI9341 320x240";
-static const char* const CAL_KEY = "cal";
-#endif
-constexpr int TAB_H = 32, TOP = TAB_H + 4, TAB_W = W / 4;
+struct LcdInfo {
+  const char* title;
+  const char* panel;
+  const char* calKey;  // touch calibration is kept per panel
+  int w, h;
+};
+static const LcdInfo LCDS[] = {  // indexed by LcdType
+    {"ESP32-S3-LCD2.8", "ILI9341 320x240", "cal", 320, 240},
+    {"ESP32-S3-LCD3.5", "ILI9488 480x320", "cal35", 480, 320},
+    {"ESP32-S3-LCD4.0", "ST7796 480x320", "cal40", 480, 320},
+};
+static LcdInfo info = LCDS[0];
+static int W = 320, H = 240;  // set by layout()
+constexpr int TAB_H = 32, TOP = TAB_H + 4;
 enum Tab { TAB_TOUCH, TAB_COLOR, TAB_IO, TAB_CAL, TAB_N };
 static Tab cur = TAB_TOUCH;
 static uint8_t backlight = 200;
@@ -70,16 +70,26 @@ struct Button {
   }
 };
 
-static const Button tabs[TAB_N] = {
-    {2, 2, TAB_W - 4, TAB_H - 4, "Touch", TFT_BLUE},
-    {TAB_W + 2, 2, TAB_W - 4, TAB_H - 4, "Color", TFT_DARKGREEN},
-    {TAB_W * 2 + 2, 2, TAB_W - 4, TAB_H - 4, "IO", TFT_MAROON},
-    {TAB_W * 3 + 2, 2, TAB_W - 4, TAB_H - 4, "Cal", TFT_PURPLE},
-};
-static const Button btnClear = {W - 64, H - 36, 60, 32, "Clear", TFT_RED};
-static const Button btnFps = {W - 84, H - 44, 80, 40, "FPS", TFT_ORANGE};
-static const Button btnBlDn = {W - 144, H - 40, 64, 36, "BL -", TFT_NAVY};
-static const Button btnBlUp = {W - 70, H - 40, 64, 36, "BL +", TFT_NAVY};
+static Button tabs[TAB_N];
+static Button btnClear, btnFps, btnBlDn, btnBlUp;
+
+// Place the GUI for the detected panel size.
+static void layout(LcdType type) {
+  info = LCDS[(int)type];
+  W = info.w;
+  H = info.h;
+  static const char* const names[TAB_N] = {"Touch", "Color", "IO", "Cal"};
+  static const uint16_t colors[TAB_N] = {TFT_BLUE, TFT_DARKGREEN, TFT_MAROON, TFT_PURPLE};
+  const int tw = W / TAB_N;
+  auto btn = [](int x, int y, int w, int h, const char* label, uint16_t color) {
+    return Button{(int16_t)x, (int16_t)y, (int16_t)w, (int16_t)h, label, color};
+  };
+  for (int i = 0; i < TAB_N; i++) tabs[i] = btn(tw * i + 2, 2, tw - 4, TAB_H - 4, names[i], colors[i]);
+  btnClear = btn(W - 64, H - 36, 60, 32, "Clear", TFT_RED);
+  btnFps = btn(W - 84, H - 44, 80, 40, "FPS", TFT_ORANGE);
+  btnBlDn = btn(W - 144, H - 40, 64, 36, "BL -", TFT_NAVY);
+  btnBlUp = btn(W - 70, H - 40, 64, 36, "BL +", TFT_NAVY);
+}
 
 static void drawTabs() {
   lcd.fillRect(0, 0, W, TAB_H, TFT_BLACK);
@@ -91,7 +101,7 @@ static void clearContent() { lcd.fillRect(0, TAB_H, W, H - TAB_H, TFT_BLACK); }
 static bool loadCal() {
   uint16_t cal[8];
   prefs.begin("lcdtest", true);
-  size_t n = prefs.getBytes(CAL_KEY, cal, sizeof(cal));
+  size_t n = prefs.getBytes(info.calKey, cal, sizeof(cal));
   prefs.end();
   if (n != sizeof(cal)) return false;
   lcd.setTouchCalibrate(cal);
@@ -108,7 +118,7 @@ static void runCal() {
   lcd.calibrateTouch(cal, TFT_WHITE, TFT_BLACK, 24);
   lcd.setTouchCalibrate(cal);
   prefs.begin("lcdtest", false);
-  prefs.putBytes(CAL_KEY, cal, sizeof(cal));
+  prefs.putBytes(info.calKey, cal, sizeof(cal));
   prefs.end();
   Serial.print("[touch] calibration:");
   for (auto v : cal) Serial.printf(" %u", v);
@@ -256,7 +266,7 @@ static void i2cScan() {
 static void initPeripherals() {
   Serial1.begin(115200, SERIAL_8N1, pin::UART_RX, pin::UART_TX);
   io.uart_ok = (bool)Serial1;
-  Serial1.println("ESP32-S3-LCD2.8 Grove UART test (echo)");
+  Serial1.printf("%s Grove UART test (echo)\r\n", info.title);
   Serial.printf("[uart] Serial1 115200 TX=IO%d RX=IO%d : %s\n", pin::UART_TX, pin::UART_RX, io.uart_ok ? "OK" : "NG");
 
   io.i2c_ok = Wire.begin(pin::I2C_SDA, pin::I2C_SCL, 100000);
@@ -289,15 +299,27 @@ void setup() {
   Serial.begin(115200);
   pinMode(pin::BOOT, INPUT_PULLUP);
   delay(300);
-  Serial.println("\n=== ESP32-S3-LCD2.8 board test ===");
+  Serial.println();
+#if LCD_FORCE == 28
+  const LcdType type = LcdType::ILI9341_28;
+#elif LCD_FORCE == 35
+  const LcdType type = LcdType::ILI9488_35;
+#elif LCD_FORCE == 40
+  const LcdType type = LcdType::ST7796_40;
+#else
+  const LcdType type = lcd_detect::detect();
+#endif
+  layout(type);
+  Serial.printf("=== %s board test ===\n", info.title);
   Serial.printf("PSRAM %lu bytes, flash %lu bytes\n", (unsigned long)ESP.getPsramSize(), (unsigned long)ESP.getFlashChipSize());
 
+  lcd.select(type);
   lcd.init();
   // LCD MISO is unused (-1), but Arduino's SPI driver then claims the default FSPI
   // MISO pin, IO13 = backlight, as an input. Re-attach the PWM after init.
   lcd.light()->init(backlight);
   lcd.setRotation(1);  // landscape
-  Serial.printf("[lcd] %s, drawing area %dx%d\n", PANEL_NAME, (int)lcd.width(), (int)lcd.height());
+  Serial.printf("[lcd] %s, drawing area %dx%d\n", info.panel, (int)lcd.width(), (int)lcd.height());
   lcd.setBrightness(backlight);
 
   // splash
@@ -305,7 +327,7 @@ void setup() {
   lcd.setFont(&fonts::Font4);
   lcd.setTextDatum(textdatum_t::middle_center);
   lcd.setTextColor(TFT_WHITE);
-  lcd.drawString("ESP32-S3-LCD2.8", W / 2, H / 2 - 20);
+  lcd.drawString(info.title, W / 2, H / 2 - 20);
   lcd.setFont(&fonts::Font2);
   lcd.drawString("board test  (hold BOOT: touch cal)", W / 2, H / 2 + 14);
 
