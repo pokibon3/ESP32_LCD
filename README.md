@@ -60,13 +60,25 @@ ESP32_LCD/
 | 5 | DC | IO39 | |
 | 6 | SDI (MOSI) | IO11 | |
 | 7 | SCK | IO12 | |
-| 8 | LED | IO13 | バックライト（PWM） |
+| 8 | LED | IO13 | バックライト（PWM）。SPI2 の既定 MISO と重なるので下記の注意を参照 |
 | 9 | SDO (MISO) | – | 未接続（LCD 読み出しなし） |
 | 10 | T_CLK | IO14 | タッチ SPI3 |
 | 11 | T_CS | IO21 | |
 | 12 | T_DIN | IO47 | |
 | 13 | T_DO | IO48 | |
 | 14 | T_IRQ | IO1 | |
+
+> **注意：IO13（バックライト）は `lcd.init()` で消灯することがある**
+>
+> IO13 は ESP32-S3 の SPI2 (FSPI) の既定 MISO ピン。Arduino コア 2.x（2.0.17 で確認）は、MISO に `-1`（未使用）を指定しても IO13 を入力に切り替えるため、LovyanGFX の `lcd.init()` でバックライトの PWM が外れる。
+> `lcd.init()` を呼んだ後は、毎回バックライトを初期化し直すこと。
+>
+> ```cpp
+> lcd.init();
+> lcd.light()->init(200);  // IO13 に PWM を割り当て直す（0〜255）
+> ```
+>
+> `firmware/lcd_test` は対策済み。
 
 ### microSD（J3：1×4 ピンソケット → MSP2807 SD 端子）
 
