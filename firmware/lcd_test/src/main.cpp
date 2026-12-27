@@ -185,12 +185,14 @@ static void fpsTest() {
 // ---------------------------------------------------------------- IO tab
 static void ioLine(int row, const char* name, bool ok, const char* fmt, ...) {
   int y = TOP + 4 + row * 20;
-  lcd.fillRect(0, y, W, 20, TFT_BLACK);
+  // No fillRect here: clearing before each redraw flickers. Text is drawn with its
+  // background, and the padding erases what is left of a longer previous string.
   lcd.setFont(&fonts::Font2);
   lcd.setTextDatum(textdatum_t::top_left);
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
   lcd.drawString(name, 4, y);
   lcd.setTextColor(ok ? TFT_GREEN : TFT_RED, TFT_BLACK);
+  lcd.setTextPadding(26);
   lcd.drawString(ok ? "OK" : "NG", 60, y);
   char buf[64];
   va_list ap;
@@ -198,7 +200,9 @@ static void ioLine(int row, const char* name, bool ok, const char* fmt, ...) {
   vsnprintf(buf, sizeof(buf), fmt, ap);
   va_end(ap);
   lcd.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+  lcd.setTextPadding(W - 88);
   lcd.drawString(buf, 88, y);
+  lcd.setTextPadding(0);
 }
 static void updateIoTab() {
   ioLine(0, "UART", io.uart_ok, "115200 TX15 RX16  rx=%lu", (unsigned long)io.uart_rx);
