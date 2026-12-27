@@ -276,6 +276,9 @@ void setup() {
   Serial.printf("PSRAM %lu bytes, flash %lu bytes\n", (unsigned long)ESP.getPsramSize(), (unsigned long)ESP.getFlashChipSize());
 
   lcd.init();
+  // LCD MISO is unused (-1), but Arduino's SPI driver then claims the default FSPI
+  // MISO pin, IO13 = backlight, as an input. Re-attach the PWM after init.
+  lcd.light()->init(backlight);
   lcd.setRotation(1);  // landscape 320x240
   lcd.setBrightness(backlight);
 
