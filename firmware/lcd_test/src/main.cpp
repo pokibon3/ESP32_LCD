@@ -3,7 +3,8 @@
 //  - Grove UART / I2C / ANALOG: initialization check (+ simple live values)
 //
 // Tabs: [Touch] draw with finger, [Color] color bars + FPS test,
-//       [IO] UART/I2C/ADC/PSRAM status + backlight, [Cal] touch calibration
+//       [IO] UART/I2C/ADC/PSRAM/SD status + backlight, [Cal] touch calibration
+// SD: mounted at boot. Tap the SD line, or send 's' over USB serial, for a read/write test.
 // Touch calibration is stored in NVS. Hold BOOT (IO0) during the splash
 // screen (after reset, not during reset) to force re-calibration.
 
@@ -12,6 +13,7 @@
 #include <Preferences.h>
 #include <vector>
 #include "LGFX_ESP32S3_LCD28.hpp"
+#include "sd_test.hpp"
 
 namespace pin {
 constexpr int UART_TX = 15;  // Grove J5-2
@@ -34,6 +36,7 @@ struct {
   std::vector<uint8_t> i2c_found;
   bool adc_ok = false;
   uint32_t a0_mv = 0, a1_mv = 0;
+  sd_test::Result sd;
 } io;
 
 // ---------------------------------------------------------------- GUI
@@ -51,6 +54,8 @@ static const LcdInfo LCDS[] = {  // indexed by LcdType
 static LcdInfo info = LCDS[0];
 static int W = 320, H = 240;  // set by layout()
 constexpr int TAB_H = 32, TOP = TAB_H + 4;
+constexpr int SD_ROW = 7;  // line in the IO tab
+static int ioRowY(int row) { return TOP + 4 + row * 20; }
 enum Tab { TAB_TOUCH, TAB_COLOR, TAB_IO, TAB_CAL, TAB_N };
 static Tab cur = TAB_TOUCH;
 static uint8_t backlight = 200;
@@ -207,7 +212,7 @@ static void fpsTest() {
 
 // ---------------------------------------------------------------- IO tab
 static void ioLine(int row, const char* name, bool ok, const char* fmt, ...) {
-  int y = TOP + 4 + row * 20;
+  int y = ioRowY(row);
   // No fillRect here: clearing before each redraw flickers. Text is drawn with its
   // background, and the padding erases what is left of a longer previous string.
   lcd.setFont(&fonts::Font2);
@@ -240,6 +245,15 @@ static void updateIoTab() {
          (unsigned long)(ESP.getFlashChipSize() / (1024 * 1024)));
   ioLine(5, "BOOT", true, "IO0 = %s", digitalRead(pin::BOOT) ? "released" : "PRESSED");
   ioLine(6, "BL", true, "backlight %u / 255", backlight);
+  if (!io.sd.ok) ioLine(SD_ROW, "SD", false, "%s", io.sd.error);
+  else if (!io.sd.tested) ioLine(SD_ROW, "SD", true, "%.1f GB  tap: R/W test", io.sd.gb);
+  else ioLine(SD_ROW, "SD", true, "%.1fGB W %lu R %lu KB/s", io.sd.gb,
+              (unsigned long)io.sd.write_kbs, (unsigned long)io.sd.read_kbs);
+}
+static void sdReadWriteTest() {
+  if (cur == TAB_IO) ioLine(SD_ROW, "SD", true, "testing...");
+  io.sd = sd_test::run(lcd, true);
+  if (cur == TAB_IO) updateIoTab();
 }
 static void drawIoTab() {
   clearContent();
@@ -247,7 +261,7 @@ static void drawIoTab() {
   lcd.setFont(&fonts::Font2);
   lcd.setTextColor(TFT_DARKGREY);
   lcd.setTextDatum(textdatum_t::top_left);
-  lcd.drawString("I2C rescan: tap list", 4, H - 28);
+  lcd.drawString("Tap I2C / SD: test", 4, H - 28);
   btnBlDn.draw(true);
   btnBlUp.draw(true);
 }
@@ -280,6 +294,8 @@ static void initPeripherals() {
   io.a1_mv = analogReadMilliVolts(pin::ADC_A1);
   io.adc_ok = true;
   Serial.printf("[adc] A0(IO%d)=%lumV A1(IO%d)=%lumV\n", pin::ADC_A0, (unsigned long)io.a0_mv, pin::ADC_A1, (unsigned long)io.a1_mv);
+
+  io.sd = sd_test::run(lcd, false);
 }
 
 static void showTab(Tab t) {
@@ -347,6 +363,8 @@ void loop() {
   // UART echo (counts received bytes)
   while (Serial1.available()) { int c = Serial1.read(); Serial1.write(c); io.uart_rx++; }
 
+  while (Serial.available()) if (Serial.read() == 's') sdReadWriteTest();
+
   if (millis() - tAdc > 200) {
     tAdc = millis();
     io.a0_mv = analogReadMilliVolts(pin::ADC_A0);
@@ -372,6 +390,7 @@ void loop() {
       if (down && btnBlDn.hit(x, y)) { backlight = backlight > 25 ? backlight - 25 : 5; lcd.setBrightness(backlight); }
       if (down && btnBlUp.hit(x, y)) { backlight = backlight < 230 ? backlight + 25 : 255; lcd.setBrightness(backlight); }
       if (down && y > TOP && y < TOP + 40) { i2cScan(); }
+      if (down && y >= ioRowY(SD_ROW) && y < ioRowY(SD_ROW) + 20) sdReadWriteTest();
       if (millis() - tIo > 250) { tIo = millis(); updateIoTab(); }
       break;
     default: break;
